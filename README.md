@@ -68,5 +68,5 @@ rclone mount realdebrid: X: --vfs-cache-mode full --dir-cache-time 30s --read-on
 cargo test
 
 # Live E2E smoke test against a running rd-dav + rclone mount
-nu scripts/e2e-live.nu --mount X:
+bash scripts/e2e-live.sh --mount X:
 ```
