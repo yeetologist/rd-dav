@@ -60,3 +60,13 @@ rclone mount realdebrid: X: --vfs-cache-mode full --dir-cache-time 30s --read-on
 | `--config` | `RD_DAV_CONFIG` | *(optional TOML category config)* |
 | `--cache-dir` | `RD_DAV_CACHE_DIR` | OS cache dir (`%LOCALAPPDATA%\rd-dav` / `~/.cache/rd-dav`) |
 | `--log-file` | `RD_DAV_LOG_FILE` | stderr |
+
+## Testing
+
+```sh
+# Unit + offline E2E integration tests (mock CDN, RAR4 Unicode, ZIP, STRM, failover, MOVE/DELETE)
+cargo test
+
+# Live E2E smoke test against a running rd-dav + rclone mount
+nu scripts/e2e-live.nu --mount X:
+```
