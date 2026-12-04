@@ -34,7 +34,8 @@ impl StrmSigner {
     }
 
     pub fn sign(&self, rel_path: &str) -> String {
-        let mut mac = HmacSha256::new_from_slice(&self.secret).expect("HMAC accepts any key length");
+        let mut mac =
+            HmacSha256::new_from_slice(&self.secret).expect("HMAC accepts any key length");
         mac.update(rel_path.as_bytes());
         let bytes = mac.finalize().into_bytes();
         let mut hex = String::with_capacity(32);
@@ -69,6 +70,9 @@ mod tests {
         assert_eq!(sig.len(), 32);
         assert!(signer.verify("torrents/Test/movie.mkv", &sig));
         assert!(!signer.verify("torrents/Test/other.mkv", &sig));
-        assert!(!signer.verify("torrents/Test/movie.mkv", "00000000000000000000000000000000"));
+        assert!(!signer.verify(
+            "torrents/Test/movie.mkv",
+            "00000000000000000000000000000000"
+        ));
     }
 }

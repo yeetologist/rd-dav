@@ -123,17 +123,14 @@ fn ensure_child_dir<'a>(
     mtime: &str,
     owner: Option<(ProviderKind, String)>,
 ) -> &'a mut VirtualDir {
-    let entry = parent
-        .children
-        .entry(name.to_string())
-        .or_insert_with(|| {
-            VirtualNode::Dir(VirtualDir {
-                name: name.to_string(),
-                mtime: mtime.to_string(),
-                owner: owner.clone(),
-                children: BTreeMap::new(),
-            })
-        });
+    let entry = parent.children.entry(name.to_string()).or_insert_with(|| {
+        VirtualNode::Dir(VirtualDir {
+            name: name.to_string(),
+            mtime: mtime.to_string(),
+            owner: owner.clone(),
+            children: BTreeMap::new(),
+        })
+    });
     match entry {
         VirtualNode::Dir(d) => {
             if d.owner.is_none() {
@@ -267,16 +264,25 @@ impl VirtualFs {
         self.providers.get(&kind).cloned()
     }
 
-    async fn get_or_parse_rar(&self, provider: &dyn DebridProvider, rd_link: &str) -> Result<CachedRarIndex, ArchiveError> {
+    async fn get_or_parse_rar(
+        &self,
+        provider: &dyn DebridProvider,
+        rd_link: &str,
+    ) -> Result<CachedRarIndex, ArchiveError> {
         {
             let guard = self.rar_cache.lock().await;
             if let Some(mem) = guard.get(rd_link) {
                 return Ok(mem.clone());
             }
         }
-        let disk_path = self.cache_dir.join(format!("rar_{}.json", link_hash(rd_link)));
+        let disk_path = self
+            .cache_dir
+            .join(format!("rar_{}.json", link_hash(rd_link)));
         if let Some(disk) = read_json::<CachedRarIndex>(&disk_path) {
-            self.rar_cache.lock().await.insert(rd_link.to_string(), disk.clone());
+            self.rar_cache
+                .lock()
+                .await
+                .insert(rd_link.to_string(), disk.clone());
             return Ok(disk);
         }
         let un = provider
@@ -291,7 +297,10 @@ impl VirtualFs {
             supported: parsed.supported,
             entries: parsed.entries,
         };
-        self.rar_cache.lock().await.insert(rd_link.to_string(), idx.clone());
+        self.rar_cache
+            .lock()
+            .await
+            .insert(rd_link.to_string(), idx.clone());
         let _ = atomic_write_json(&disk_path, &idx);
         self.log(&format!(
             "parsed RAR {}: supported={} entries={}{}",
@@ -303,16 +312,25 @@ impl VirtualFs {
         Ok(idx)
     }
 
-    async fn get_or_parse_zip(&self, provider: &dyn DebridProvider, rd_link: &str) -> Result<CachedZipIndex, ArchiveError> {
+    async fn get_or_parse_zip(
+        &self,
+        provider: &dyn DebridProvider,
+        rd_link: &str,
+    ) -> Result<CachedZipIndex, ArchiveError> {
         {
             let guard = self.zip_cache.lock().await;
             if let Some(mem) = guard.get(rd_link) {
                 return Ok(mem.clone());
             }
         }
-        let disk_path = self.cache_dir.join(format!("zip_{}.json", link_hash(rd_link)));
+        let disk_path = self
+            .cache_dir
+            .join(format!("zip_{}.json", link_hash(rd_link)));
         if let Some(disk) = read_json::<CachedZipIndex>(&disk_path) {
-            self.zip_cache.lock().await.insert(rd_link.to_string(), disk.clone());
+            self.zip_cache
+                .lock()
+                .await
+                .insert(rd_link.to_string(), disk.clone());
             return Ok(disk);
         }
         let un = provider
@@ -327,7 +345,10 @@ impl VirtualFs {
             supported: parsed.supported,
             entries: parsed.entries,
         };
-        self.zip_cache.lock().await.insert(rd_link.to_string(), idx.clone());
+        self.zip_cache
+            .lock()
+            .await
+            .insert(rd_link.to_string(), idx.clone());
         let _ = atomic_write_json(&disk_path, &idx);
         self.log(&format!(
             "parsed ZIP {}: supported={} entries={}{}",
@@ -339,7 +360,11 @@ impl VirtualFs {
         Ok(idx)
     }
 
-    pub async fn resolve_zip_offset_lazy(&self, file: &VirtualFile, download_url: &str) -> Result<u64, ArchiveError> {
+    pub async fn resolve_zip_offset_lazy(
+        &self,
+        file: &VirtualFile,
+        download_url: &str,
+    ) -> Result<u64, ArchiveError> {
         if let Some(off) = file.range_offset {
             return Ok(off);
         }
@@ -362,7 +387,9 @@ impl VirtualFs {
                 if let Some(e) = idx.entries.iter_mut().find(|e| &e.path == entry_path) {
                     e.data_offset = Some(data_off);
                 }
-                let disk_path = self.cache_dir.join(format!("zip_{}.json", link_hash(&file.rd_link)));
+                let disk_path = self
+                    .cache_dir
+                    .join(format!("zip_{}.json", link_hash(&file.rd_link)));
                 let _ = atomic_write_json(&disk_path, idx);
             }
         }
@@ -419,7 +446,11 @@ impl VirtualFs {
                         VirtualNode::File(VirtualFile {
                             name,
                             size: d.filesize,
-                            mtime: if d.mtime.is_empty() { now.clone() } else { d.mtime },
+                            mtime: if d.mtime.is_empty() {
+                                now.clone()
+                            } else {
+                                d.mtime
+                            },
                             provider: provider.kind(),
                             rd_link: d.link,
                             direct_url: Some(d.download),
@@ -434,17 +465,23 @@ impl VirtualFs {
             let torrents = match provider.fetch_torrents().await {
                 Ok(t) => t,
                 Err(err) => {
-                    self.log(&format!("{} fetch_torrents error: {err}", provider.kind().as_str()));
+                    self.log(&format!(
+                        "{} fetch_torrents error: {err}",
+                        provider.kind().as_str()
+                    ));
                     continue;
                 }
             };
 
             for t in torrents {
                 let rename_key = format!("{}:{}", t.provider.as_str(), t.id);
-                let base_folder = renames
-                    .get(&rename_key)
-                    .cloned()
-                    .unwrap_or_else(|| safe_name(if t.filename.is_empty() { &t.id } else { &t.filename }));
+                let base_folder = renames.get(&rename_key).cloned().unwrap_or_else(|| {
+                    safe_name(if t.filename.is_empty() {
+                        &t.id
+                    } else {
+                        &t.filename
+                    })
+                });
                 let owner = Some((t.provider, t.id.clone()));
                 let selected: Vec<_> = t.files.iter().filter(|f| f.selected).collect();
 
@@ -459,7 +496,8 @@ impl VirtualFs {
                     let rd_link = t.links[0].clone();
                     let lower_name = t.filename.to_ascii_lowercase();
                     let looks_zip = lower_name.ends_with(".zip")
-                        || (selected.len() == 1 && selected[0].path.to_ascii_lowercase().ends_with(".zip"));
+                        || (selected.len() == 1
+                            && selected[0].path.to_ascii_lowercase().ends_with(".zip"));
 
                     if looks_zip {
                         match self.get_or_parse_zip(provider.as_ref(), &rd_link).await {
@@ -483,12 +521,20 @@ impl VirtualFs {
                                 }
                             }
                             Ok(z) => {
-                                let zname = safe_name(if z.filename.is_empty() { &t.filename } else { &z.filename });
+                                let zname = safe_name(if z.filename.is_empty() {
+                                    &t.filename
+                                } else {
+                                    &z.filename
+                                });
                                 t_dir.children.insert(
                                     zname.clone(),
                                     VirtualNode::File(VirtualFile {
                                         name: zname,
-                                        size: if z.total_size > 0 { z.total_size } else { t.bytes },
+                                        size: if z.total_size > 0 {
+                                            z.total_size
+                                        } else {
+                                            t.bytes
+                                        },
                                         mtime: t.mtime.clone(),
                                         provider: t.provider,
                                         rd_link,
@@ -500,7 +546,9 @@ impl VirtualFs {
                                 );
                             }
                             Err(e) if e.is_transient() => {
-                                self.log(&format!("transient ZIP parse error for {base_folder} (will retry): {e}"));
+                                self.log(&format!(
+                                    "transient ZIP parse error for {base_folder} (will retry): {e}"
+                                ));
                                 continue;
                             }
                             Err(_) => {}
@@ -528,12 +576,20 @@ impl VirtualFs {
                             }
                             Ok(r) => {
                                 let fallback = format!("{base_folder}.rar");
-                                let rname = safe_name(if r.filename.is_empty() { &fallback } else { &r.filename });
+                                let rname = safe_name(if r.filename.is_empty() {
+                                    &fallback
+                                } else {
+                                    &r.filename
+                                });
                                 t_dir.children.insert(
                                     rname.clone(),
                                     VirtualNode::File(VirtualFile {
                                         name: rname,
-                                        size: if r.total_size > 0 { r.total_size } else { t.bytes },
+                                        size: if r.total_size > 0 {
+                                            r.total_size
+                                        } else {
+                                            t.bytes
+                                        },
                                         mtime: t.mtime.clone(),
                                         provider: t.provider,
                                         rd_link,
@@ -545,7 +601,9 @@ impl VirtualFs {
                                 );
                             }
                             Err(e) if e.is_transient() => {
-                                self.log(&format!("transient RAR parse error for {base_folder} (will retry): {e}"));
+                                self.log(&format!(
+                                    "transient RAR parse error for {base_folder} (will retry): {e}"
+                                ));
                                 continue;
                             }
                             Err(_) => {}
@@ -556,7 +614,11 @@ impl VirtualFs {
                             .map(|f| f.path.trim_start_matches('/'))
                             .filter(|p| !p.is_empty())
                             .unwrap_or(&base_folder);
-                        let size = selected.first().map(|f| f.bytes).filter(|&b| b > 0).unwrap_or(t.bytes);
+                        let size = selected
+                            .first()
+                            .map(|f| f.bytes)
+                            .filter(|&b| b > 0)
+                            .unwrap_or(t.bytes);
                         insert_nested_file(
                             &mut t_dir,
                             rel,

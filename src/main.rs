@@ -1,7 +1,9 @@
 use chrono::Utc;
 use clap::Parser;
 use rd_dav::config::{Categorizer, load_app_config};
-use rd_dav::provider::{AllDebridProvider, DebridProvider, RealDebridProvider, load_key_from_sources};
+use rd_dav::provider::{
+    AllDebridProvider, DebridProvider, RealDebridProvider, load_key_from_sources,
+};
 use rd_dav::rd_cdn::RankedHost;
 use rd_dav::strm::StrmSigner;
 use rd_dav::vfs::VirtualFs;
@@ -15,7 +17,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 #[derive(Parser, Debug)]
-#[command(name = "rd-dav", about = "Real-Debrid & AllDebrid WebDAV + store-mode RAR/ZIP streaming server")]
+#[command(
+    name = "rd-dav",
+    about = "Real-Debrid & AllDebrid WebDAV + store-mode RAR/ZIP streaming server"
+)]
 struct Cli {
     #[arg(long, env = "RD_DAV_HOST", default_value = "127.0.0.1")]
     host: String,
@@ -110,7 +115,11 @@ async fn main() -> anyhow::Result<()> {
         cli.key_file.as_deref(),
         "realdebrid_key.txt",
     ) {
-        let rd = Arc::new(RealDebridProvider::new(rd_key, cache_dir.clone(), client.clone()));
+        let rd = Arc::new(RealDebridProvider::new(
+            rd_key,
+            cache_dir.clone(),
+            client.clone(),
+        ));
         rd_provider = Some(rd.clone());
         providers.push(rd);
     }
@@ -119,17 +128,29 @@ async fn main() -> anyhow::Result<()> {
         .alldebrid_key_file
         .or_else(|| cfg.alldebrid_key_file.as_ref().map(PathBuf::from));
     if let Some(ad_path) = ad_cli_path.as_deref()
-        && let Some(ad_key) = load_key_from_sources("ALLDEBRID_API_KEY", "ALLDEBRID_KEY_FILE", Some(ad_path), "alldebrid_key.txt")
+        && let Some(ad_key) = load_key_from_sources(
+            "ALLDEBRID_API_KEY",
+            "ALLDEBRID_KEY_FILE",
+            Some(ad_path),
+            "alldebrid_key.txt",
+        )
     {
         providers.push(Arc::new(AllDebridProvider::new(ad_key, client.clone())));
     } else if std::env::var("ALLDEBRID_API_KEY").is_ok_and(|v| !v.trim().is_empty())
-        && let Some(ad_key) = load_key_from_sources("ALLDEBRID_API_KEY", "ALLDEBRID_KEY_FILE", None, "alldebrid_key.txt")
+        && let Some(ad_key) = load_key_from_sources(
+            "ALLDEBRID_API_KEY",
+            "ALLDEBRID_KEY_FILE",
+            None,
+            "alldebrid_key.txt",
+        )
     {
         providers.push(Arc::new(AllDebridProvider::new(ad_key, client.clone())));
     }
 
     if providers.is_empty() {
-        anyhow::bail!("No debrid provider configured (place realdebrid_key.txt next to rd-dav or pass --key-file)");
+        anyhow::bail!(
+            "No debrid provider configured (place realdebrid_key.txt next to rd-dav or pass --key-file)"
+        );
     }
 
     let cdn_hosts_fn: Arc<dyn Fn() -> Vec<RankedHost> + Send + Sync> = match rd_provider {

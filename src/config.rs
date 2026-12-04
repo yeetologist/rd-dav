@@ -40,7 +40,10 @@ impl Categorizer {
             vec![
                 CategoryRuleConfig {
                     name: "anime".into(),
-                    regex: vec![r"\[[0-9A-Fa-f]{8}\]".into(), r"(?i)\b(?:SubsPlease|Erai-raws|HorribleSubs|Judas|EMBER|ASW)\b".into()],
+                    regex: vec![
+                        r"\[[0-9A-Fa-f]{8}\]".into(),
+                        r"(?i)\b(?:SubsPlease|Erai-raws|HorribleSubs|Judas|EMBER|ASW)\b".into(),
+                    ],
                     has_episodes: false,
                 },
                 CategoryRuleConfig {
@@ -112,8 +115,20 @@ mod tests {
     #[test]
     fn categorizes_anime_shows_and_movies() {
         let cat = Categorizer::from_config(&AppConfig::default());
-        assert_eq!(cat.classify("[SubsPlease] Black Clover - 173 (1080p) [2FEF7527]", &[]), Some("anime"));
-        assert_eq!(cat.classify("The.Terminal.List", &["The.Terminal.List.S01E01.mkv".into()]), Some("shows"));
-        assert_eq!(cat.classify("Dune.Part.Two.2024.2160p", &["Dune.mkv".into()]), Some("movies"));
+        assert_eq!(
+            cat.classify("[SubsPlease] Black Clover - 173 (1080p) [2FEF7527]", &[]),
+            Some("anime")
+        );
+        assert_eq!(
+            cat.classify(
+                "The.Terminal.List",
+                &["The.Terminal.List.S01E01.mkv".into()]
+            ),
+            Some("shows")
+        );
+        assert_eq!(
+            cat.classify("Dune.Part.Two.2024.2160p", &["Dune.mkv".into()]),
+            Some("movies")
+        );
     }
 }

@@ -43,6 +43,8 @@ impl CooldownRegistry {
     }
 }
 
+pub type StarvedCallback = Arc<dyn Fn(&str) + Send + Sync>;
+
 pub struct StarvedReadStream<S> {
     inner: S,
     file_key: String,
@@ -52,7 +54,7 @@ pub struct StarvedReadStream<S> {
     upstream_wait: Duration,
     bytes_in_window: u64,
     pending_since: Option<Instant>,
-    on_starved: Option<Arc<dyn Fn(&str) + Send + Sync>>,
+    on_starved: Option<StarvedCallback>,
 }
 
 impl<S> StarvedReadStream<S> {
@@ -60,9 +62,16 @@ impl<S> StarvedReadStream<S> {
         inner: S,
         file_key: String,
         cooldowns: CooldownRegistry,
-        on_starved: Option<Arc<dyn Fn(&str) + Send + Sync>>,
+        on_starved: Option<StarvedCallback>,
     ) -> Self {
-        Self::with_limits(inner, file_key, cooldowns, STARVED_WINDOW, STARVED_MIN_BYTES, on_starved)
+        Self::with_limits(
+            inner,
+            file_key,
+            cooldowns,
+            STARVED_WINDOW,
+            STARVED_MIN_BYTES,
+            on_starved,
+        )
     }
 
     pub fn with_limits(
@@ -71,7 +80,7 @@ impl<S> StarvedReadStream<S> {
         cooldowns: CooldownRegistry,
         window: Duration,
         min_bytes: u64,
-        on_starved: Option<Arc<dyn Fn(&str) + Send + Sync>>,
+        on_starved: Option<StarvedCallback>,
     ) -> Self {
         Self {
             inner,
@@ -155,7 +164,10 @@ mod tests {
         let slow = futures_util::stream::unfold(0u8, |state| async move {
             tokio::time::sleep(Duration::from_millis(40)).await;
             if state < 5 {
-                Some((Ok::<Bytes, std::io::Error>(Bytes::from_static(b"tiny")), state + 1))
+                Some((
+                    Ok::<Bytes, std::io::Error>(Bytes::from_static(b"tiny")),
+                    state + 1,
+                ))
             } else {
                 None
             }

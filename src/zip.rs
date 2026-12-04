@@ -47,7 +47,12 @@ fn read_u64_le(buf: &[u8], off: usize) -> u64 {
     ])
 }
 
-async fn fetch_range(client: &Client, url: &str, start: u64, len: u64) -> Result<Vec<u8>, ArchiveError> {
+async fn fetch_range(
+    client: &Client,
+    url: &str,
+    start: u64,
+    len: u64,
+) -> Result<Vec<u8>, ArchiveError> {
     let end = start + len.saturating_sub(1);
     let resp = client
         .get(url)
@@ -133,7 +138,9 @@ pub fn parse_central_directory(cd: &[u8]) -> ZipParseResult {
         if (flags & 0x0001) != 0 || method != 0 || comp_size != unp_size {
             return ZipParseResult {
                 supported: false,
-                reason: Some(format!("ZIP entry compressed/encrypted (method={method}, flags=0x{flags:x})")),
+                reason: Some(format!(
+                    "ZIP entry compressed/encrypted (method={method}, flags=0x{flags:x})"
+                )),
                 entries: Vec::new(),
             };
         }
@@ -157,7 +164,11 @@ pub fn parse_central_directory(cd: &[u8]) -> ZipParseResult {
     }
 }
 
-pub async fn parse_remote_zip(client: &Client, url: &str, total_size: u64) -> Result<ZipParseResult, ArchiveError> {
+pub async fn parse_remote_zip(
+    client: &Client,
+    url: &str,
+    total_size: u64,
+) -> Result<ZipParseResult, ArchiveError> {
     if total_size < 22 {
         return Ok(ZipParseResult {
             supported: false,
@@ -213,10 +224,16 @@ pub async fn parse_remote_zip(client: &Client, url: &str, total_size: u64) -> Re
     Ok(parse_central_directory(&cd))
 }
 
-pub async fn resolve_zip_data_offset(client: &Client, url: &str, local_header_offset: u64) -> Result<u64, ArchiveError> {
+pub async fn resolve_zip_data_offset(
+    client: &Client,
+    url: &str,
+    local_header_offset: u64,
+) -> Result<u64, ArchiveError> {
     let hdr = fetch_range(client, url, local_header_offset, 30).await?;
     if hdr.len() < 30 || read_u32_le(&hdr, 0) != LFH_SIG {
-        return Err(ArchiveError::Damaged("invalid ZIP local file header".into()));
+        return Err(ArchiveError::Damaged(
+            "invalid ZIP local file header".into(),
+        ));
     }
     let name_len = read_u16_le(&hdr, 26) as u64;
     let extra_len = read_u16_le(&hdr, 28) as u64;

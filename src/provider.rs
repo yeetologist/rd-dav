@@ -90,7 +90,12 @@ fn unix_now() -> u64 {
         .as_secs()
 }
 
-pub fn load_key_from_sources(env_var: &str, env_file_var: &str, cli_file: Option<&Path>, default_name: &str) -> Option<String> {
+pub fn load_key_from_sources(
+    env_var: &str,
+    env_file_var: &str,
+    cli_file: Option<&Path>,
+    default_name: &str,
+) -> Option<String> {
     if let Ok(val) = std::env::var(env_var) {
         let trimmed = val.trim();
         if !trimmed.is_empty() {
@@ -118,7 +123,11 @@ pub fn load_key_from_sources(env_var: &str, env_file_var: &str, cli_file: Option
         if p.exists()
             && let Ok(raw) = fs::read_to_string(&p)
         {
-            for line in raw.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+            for line in raw
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            {
                 for token in line.split(|c: char| !c.is_ascii_alphanumeric()) {
                     if token.len() >= 20 {
                         return Some(token.to_string());
@@ -248,7 +257,8 @@ pub struct RealDebridProvider {
 impl RealDebridProvider {
     pub fn new(api_key: String, cache_dir: PathBuf, client: Client) -> Self {
         let link_cache_path = cache_dir.join("linkcache.json");
-        let loaded: HashMap<String, UnrestrictedLink> = read_json(&link_cache_path).unwrap_or_default();
+        let loaded: HashMap<String, UnrestrictedLink> =
+            read_json(&link_cache_path).unwrap_or_default();
         let link_cache = Arc::new(RwLock::new(loaded));
         let dirty = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let cdn = Arc::new(RdCdnPool::load(&cache_dir));
@@ -327,15 +337,23 @@ impl RealDebridProvider {
             && disk.links.len() == t.links.len()
             && disk.status == t.status
         {
-            self.info_cache.lock().await.insert(t.id.clone(), disk.clone());
+            self.info_cache
+                .lock()
+                .await
+                .insert(t.id.clone(), disk.clone());
             return Ok(disk);
         }
-        let resp = self.get_with_retry(&format!("{RD_API}/torrents/info/{}", t.id)).await?;
+        let resp = self
+            .get_with_retry(&format!("{RD_API}/torrents/info/{}", t.id))
+            .await?;
         if !resp.status().is_success() {
             bail!("RD torrent info {} -> HTTP {}", t.id, resp.status());
         }
         let info: RdTorrentInfoRaw = resp.json().await?;
-        self.info_cache.lock().await.insert(t.id.clone(), info.clone());
+        self.info_cache
+            .lock()
+            .await
+            .insert(t.id.clone(), info.clone());
         let _ = atomic_write_json(&disk_path, &info);
         Ok(info)
     }
@@ -409,7 +427,9 @@ impl DebridProvider for RealDebridProvider {
         Box::pin(async move {
             let mut summaries = Vec::new();
             for page in 1..=10 {
-                let resp = self.get_with_retry(&format!("{RD_API}/torrents?limit=100&page={page}")).await?;
+                let resp = self
+                    .get_with_retry(&format!("{RD_API}/torrents?limit=100&page={page}"))
+                    .await?;
                 if resp.status().as_u16() == 204 {
                     break;
                 }
@@ -428,7 +448,10 @@ impl DebridProvider for RealDebridProvider {
             }
 
             let mut out = Vec::new();
-            for t in summaries.into_iter().filter(|t| t.status == "downloaded" && !t.links.is_empty()) {
+            for t in summaries
+                .into_iter()
+                .filter(|t| t.status == "downloaded" && !t.links.is_empty())
+            {
                 let Ok(info) = self.get_torrent_info(&t).await else {
                     continue;
                 };
@@ -463,7 +486,9 @@ impl DebridProvider for RealDebridProvider {
         Box::pin(async move {
             let mut out = Vec::new();
             for page in 1..=2 {
-                let resp = self.get_with_retry(&format!("{RD_API}/downloads?limit=100&page={page}")).await?;
+                let resp = self
+                    .get_with_retry(&format!("{RD_API}/downloads?limit=100&page={page}"))
+                    .await?;
                 if resp.status().as_u16() == 204 {
                     break;
                 }
@@ -513,9 +538,7 @@ impl DebridProvider for RealDebridProvider {
             let mut rx_opt = None;
             {
                 let mut flight = self.in_flight.lock().await;
-                if !force
-                    && let Some(tx) = flight.get(&canonical)
-                {
+                if !force && let Some(tx) = flight.get(&canonical) {
                     rx_opt = Some(tx.subscribe());
                 } else {
                     let (tx, _) = broadcast::channel(4);

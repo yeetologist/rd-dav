@@ -182,7 +182,12 @@ fn read_vint(buf: &[u8], mut pos: usize) -> Option<(u64, usize)> {
     None
 }
 
-async fn fetch_range(client: &Client, url: &str, start: u64, len: u64) -> Result<Vec<u8>, ArchiveError> {
+async fn fetch_range(
+    client: &Client,
+    url: &str,
+    start: u64,
+    len: u64,
+) -> Result<Vec<u8>, ArchiveError> {
     let end = start + len.saturating_sub(1);
     let resp = client
         .get(url)
@@ -192,7 +197,10 @@ async fn fetch_range(client: &Client, url: &str, start: u64, len: u64) -> Result
         .await
         .map_err(|e| ArchiveError::Transient(format!("RAR range transport error: {e}")))?;
     let status = resp.status();
-    if status.as_u16() == 429 || status.is_server_error() || (!status.is_success() && status.as_u16() != 206) {
+    if status.as_u16() == 429
+        || status.is_server_error()
+        || (!status.is_success() && status.as_u16() != 206)
+    {
         return Err(ArchiveError::Transient(format!("RAR range HTTP {status}")));
     }
     resp.bytes()
@@ -201,7 +209,11 @@ async fn fetch_range(client: &Client, url: &str, start: u64, len: u64) -> Result
         .map_err(|e| ArchiveError::Transient(format!("RAR range body error: {e}")))
 }
 
-async fn parse_rar4(client: &Client, url: &str, total_size: u64) -> Result<RarParseResult, ArchiveError> {
+async fn parse_rar4(
+    client: &Client,
+    url: &str,
+    total_size: u64,
+) -> Result<RarParseResult, ArchiveError> {
     let mut entries = Vec::new();
     let mut offset = RAR4_SIG.len() as u64;
 
@@ -256,7 +268,11 @@ async fn parse_rar4(client: &Client, url: &str, total_size: u64) -> Result<RarPa
             let (pack_size, unp_size, name_start) = if is_large && buf.len() >= 40 {
                 let pack_high = read_u32_le(&buf, 32) as u64;
                 let unp_high = read_u32_le(&buf, 36) as u64;
-                (pack_low | (pack_high << 32), unp_low | (unp_high << 32), 40usize)
+                (
+                    pack_low | (pack_high << 32),
+                    unp_low | (unp_high << 32),
+                    40usize,
+                )
             } else {
                 (pack_low, unp_low, 32usize)
             };
@@ -312,7 +328,11 @@ async fn parse_rar4(client: &Client, url: &str, total_size: u64) -> Result<RarPa
     })
 }
 
-async fn parse_rar5(client: &Client, url: &str, total_size: u64) -> Result<RarParseResult, ArchiveError> {
+async fn parse_rar5(
+    client: &Client,
+    url: &str,
+    total_size: u64,
+) -> Result<RarParseResult, ArchiveError> {
     let mut entries = Vec::new();
     let mut offset = RAR5_SIG.len() as u64;
 
@@ -440,7 +460,11 @@ async fn parse_rar5(client: &Client, url: &str, total_size: u64) -> Result<RarPa
     })
 }
 
-pub async fn parse_remote_rar(client: &Client, url: &str, total_size: u64) -> Result<RarParseResult, ArchiveError> {
+pub async fn parse_remote_rar(
+    client: &Client,
+    url: &str,
+    total_size: u64,
+) -> Result<RarParseResult, ArchiveError> {
     if total_size < 16 {
         return Ok(RarParseResult {
             supported: false,

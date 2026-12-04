@@ -157,7 +157,9 @@ fn extract_rd_download_host(url: &str) -> Option<String> {
 }
 
 fn parse_rd_download_url(url: &str) -> Option<(String, String)> {
-    let rest = url.strip_prefix("https://").or_else(|| url.strip_prefix("http://"))?;
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))?;
     let (host, path) = rest.split_once('/')?;
     if !host.ends_with(".download.real-debrid.com") {
         return None;
@@ -189,7 +191,9 @@ mod tests {
     #[test]
     fn strips_trailing_filename_on_rd_cdn_url() {
         assert_eq!(
-            strip_rd_trailing_filename("https://124-4.download.real-debrid.com/d/ABCDEFGHIJKLM/movie.mkv"),
+            strip_rd_trailing_filename(
+                "https://124-4.download.real-debrid.com/d/ABCDEFGHIJKLM/movie.mkv"
+            ),
             "https://124-4.download.real-debrid.com/d/ABCDEFGHIJKLM"
         );
     }

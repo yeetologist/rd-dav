@@ -8,11 +8,11 @@ pub mod strm;
 pub mod vfs;
 pub mod zip;
 
+use axum::Router;
 use axum::body::Body;
 use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, Method, Request, Response, StatusCode, header};
 use axum::routing::any;
-use axum::Router;
 use chrono::{DateTime, Utc};
 use futures_util::TryStreamExt;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
@@ -36,7 +36,9 @@ pub struct AppState {
 }
 
 pub fn build_router(state: Arc<AppState>) -> Router {
-    Router::new().fallback(any(handle_request)).with_state(state)
+    Router::new()
+        .fallback(any(handle_request))
+        .with_state(state)
 }
 
 fn xml_escape(s: &str) -> String {
@@ -108,13 +110,19 @@ fn parse_byte_range(range_header: &str, file_size: u64) -> Option<(u64, u64)> {
     }
     let (start, end) = if raw_start.is_empty() {
         let suffix: u64 = raw_end.parse().ok()?;
-        (file_size.saturating_sub(suffix), file_size.saturating_sub(1))
+        (
+            file_size.saturating_sub(suffix),
+            file_size.saturating_sub(1),
+        )
     } else {
         let s: u64 = raw_start.parse().ok()?;
         let e: u64 = if raw_end.is_empty() {
             file_size.saturating_sub(1)
         } else {
-            raw_end.parse::<u64>().ok()?.min(file_size.saturating_sub(1))
+            raw_end
+                .parse::<u64>()
+                .ok()?
+                .min(file_size.saturating_sub(1))
         };
         (s, e)
     };
@@ -165,7 +173,10 @@ fn render_html_dir(state: &AppState, segs: &[String], dir: &VirtualDir) -> Respo
         let mut child_segs = segs.to_vec();
         child_segs.push(d.name.clone());
         let href = encode_segments("/http", &child_segs, true);
-        rows.push(format!("<li><a href=\"{href}\">{}/</a></li>", html_escape(&d.name)));
+        rows.push(format!(
+            "<li><a href=\"{href}\">{}/</a></li>",
+            html_escape(&d.name)
+        ));
     }
     for f in files {
         let mut child_segs = segs.to_vec();
@@ -253,7 +264,9 @@ async fn stream_virtual_file(
         None => match provider.unrestrict(&file.rd_link, false).await {
             Ok(u) => u.download,
             Err(err) => {
-                state.fs.log(&format!("unrestrict error ({}): {err}", file.name));
+                state
+                    .fs
+                    .log(&format!("unrestrict error ({}): {err}", file.name));
                 return Response::builder()
                     .status(StatusCode::SERVICE_UNAVAILABLE)
                     .header(header::RETRY_AFTER, "10")
@@ -363,7 +376,10 @@ async fn stream_virtual_file(
         .header(header::CONTENT_TYPE, ct);
 
     if parsed_range.is_some() {
-        builder = builder.header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{}", file.size));
+        builder = builder.header(
+            header::CONTENT_RANGE,
+            format!("bytes {start}-{end}/{}", file.size),
+        );
     }
 
     let log_cb = state.log_fn.clone();
@@ -373,7 +389,9 @@ async fn stream_virtual_file(
         file_key,
         state.fs.cooldowns.clone(),
         Some(Arc::new(move |k: &str| {
-            (log_cb)(&format!("starved read cutoff (<1 MiB/30s), 2m cooldown: {k}"));
+            (log_cb)(&format!(
+                "starved read cutoff (<1 MiB/30s), 2m cooldown: {k}"
+            ));
         })),
     );
     builder.body(Body::from_stream(watched)).unwrap()
@@ -438,7 +456,10 @@ async fn handle_webdav(
                 .unwrap();
         };
         return match state.fs.rename_release(&segs, new_name).await {
-            Ok(()) => Response::builder().status(StatusCode::CREATED).body(Body::empty()).unwrap(),
+            Ok(()) => Response::builder()
+                .status(StatusCode::CREATED)
+                .body(Body::empty())
+                .unwrap(),
             Err(err) => Response::builder()
                 .status(StatusCode::CONFLICT)
                 .body(Body::from(err.to_string()))
@@ -448,7 +469,10 @@ async fn handle_webdav(
 
     if *method == Method::DELETE {
         return match state.fs.delete_release(&segs).await {
-            Ok(()) => Response::builder().status(StatusCode::NO_CONTENT).body(Body::empty()).unwrap(),
+            Ok(()) => Response::builder()
+                .status(StatusCode::NO_CONTENT)
+                .body(Body::empty())
+                .unwrap(),
             Err(err) => Response::builder()
                 .status(StatusCode::FORBIDDEN)
                 .body(Body::from(err.to_string()))
@@ -502,7 +526,10 @@ async fn handle_webdav(
 
     if *method == Method::GET || *method == Method::HEAD {
         return match node {
-            VirtualNode::Dir(_) => Response::builder().status(StatusCode::OK).body(Body::empty()).unwrap(),
+            VirtualNode::Dir(_) => Response::builder()
+                .status(StatusCode::OK)
+                .body(Body::empty())
+                .unwrap(),
             VirtualNode::File(ref f) => stream_virtual_file(state, f, method, headers).await,
         };
     }
@@ -518,7 +545,10 @@ async fn handle_request(State(state): State<Arc<AppState>>, req: Request<Body>) 
     let method = req.method();
 
     if path == "/health" {
-        return Response::builder().status(StatusCode::OK).body(Body::from("ok")).unwrap();
+        return Response::builder()
+            .status(StatusCode::OK)
+            .body(Body::from("ok"))
+            .unwrap();
     }
 
     if path == "/status" {

@@ -6,7 +6,8 @@ use axum::http::{HeaderMap, Response, StatusCode, header};
 use axum::routing::get;
 use rd_dav::config::{AppConfig, Categorizer};
 use rd_dav::provider::{
-    BoxFuture, DebridProvider, ProviderDownload, ProviderKind, ProviderTorrent, ProviderTorrentFile, UnrestrictedLink,
+    BoxFuture, DebridProvider, ProviderDownload, ProviderKind, ProviderTorrent,
+    ProviderTorrentFile, UnrestrictedLink,
 };
 use rd_dav::strm::StrmSigner;
 use rd_dav::vfs::VirtualFs;
@@ -95,7 +96,11 @@ fn build_store_zip(name: &str, payload: &[u8]) -> Vec<u8> {
     out
 }
 
-async fn serve_mock_blob(State(blobs): State<Arc<HashMap<String, Vec<u8>>>>, axum::extract::Path(name): axum::extract::Path<String>, headers: HeaderMap) -> Response<Body> {
+async fn serve_mock_blob(
+    State(blobs): State<Arc<HashMap<String, Vec<u8>>>>,
+    axum::extract::Path(name): axum::extract::Path<String>,
+    headers: HeaderMap,
+) -> Response<Body> {
     if name == "fail" {
         return Response::builder()
             .status(StatusCode::SERVICE_UNAVAILABLE)
@@ -103,20 +108,29 @@ async fn serve_mock_blob(State(blobs): State<Arc<HashMap<String, Vec<u8>>>>, axu
             .unwrap();
     }
     let Some(data) = blobs.get(&name) else {
-        return Response::builder().status(StatusCode::NOT_FOUND).body(Body::empty()).unwrap();
+        return Response::builder()
+            .status(StatusCode::NOT_FOUND)
+            .body(Body::empty())
+            .unwrap();
     };
     if let Some(range_str) = headers.get(header::RANGE).and_then(|v| v.to_str().ok())
         && let Some(rest) = range_str.strip_prefix("bytes=")
         && let Some((s, e)) = rest.split_once('-')
     {
         let start: usize = s.parse().unwrap_or(0);
-        let end: usize = e.parse::<usize>().unwrap_or(data.len() - 1).min(data.len() - 1);
+        let end: usize = e
+            .parse::<usize>()
+            .unwrap_or(data.len() - 1)
+            .min(data.len() - 1);
         let slice = data[start..=end].to_vec();
         return Response::builder()
             .status(StatusCode::PARTIAL_CONTENT)
             .header(header::ACCEPT_RANGES, "bytes")
             .header(header::CONTENT_LENGTH, slice.len().to_string())
-            .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{}", data.len()))
+            .header(
+                header::CONTENT_RANGE,
+                format!("bytes {start}-{end}/{}", data.len()),
+            )
             .body(Body::from(slice))
             .unwrap();
     }
@@ -215,7 +229,10 @@ async fn full_webdav_archive_strm_failover_and_writes_e2e() {
     );
     links.insert(
         "https://real-debrid.com/d/FAILLINK12345".into(),
-        (format!("http://{cdn_addr}/fail"), direct_payload.len() as u64),
+        (
+            format!("http://{cdn_addr}/fail"),
+            direct_payload.len() as u64,
+        ),
     );
 
     let mock_prov = Arc::new(MockProvider {
@@ -228,8 +245,16 @@ async fn full_webdav_archive_strm_failover_and_writes_e2e() {
                 mtime: "2026-12-03T00:00:00Z".into(),
                 links: vec!["https://real-debrid.com/d/RARLINK123456".into()],
                 files: vec![
-                    ProviderTorrentFile { path: "/a.mp4".into(), bytes: 1, selected: true },
-                    ProviderTorrentFile { path: "/b.jpg".into(), bytes: 1, selected: true },
+                    ProviderTorrentFile {
+                        path: "/a.mp4".into(),
+                        bytes: 1,
+                        selected: true,
+                    },
+                    ProviderTorrentFile {
+                        path: "/b.jpg".into(),
+                        bytes: 1,
+                        selected: true,
+                    },
                 ],
             },
             ProviderTorrent {
@@ -304,10 +329,37 @@ async fn full_webdav_archive_strm_failover_and_writes_e2e() {
         let _ = axum::serve(app_listener, app).await;
     });
 
-    assert_eq!(client.get(format!("{base}/health")).send().await.unwrap().text().await.unwrap(), "ok");
-    assert!(client.get(format!("{base}/http/version.txt")).send().await.unwrap().text().await.unwrap().contains("rd-dav v"));
+    assert_eq!(
+        client
+            .get(format!("{base}/health"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap(),
+        "ok"
+    );
+    assert!(
+        client
+            .get(format!("{base}/http/version.txt"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap()
+            .contains("rd-dav v")
+    );
 
-    let status_json: serde_json::Value = client.get(format!("{base}/status")).send().await.unwrap().json().await.unwrap();
+    let status_json: serde_json::Value = client
+        .get(format!("{base}/status"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
     assert_eq!(status_json["torrents"], 3);
     assert_eq!(status_json["links"], 1);
 
@@ -325,10 +377,25 @@ async fn full_webdav_archive_strm_failover_and_writes_e2e() {
     assert!(infuse_xml.contains("<d:displayname>anime</d:displayname>"));
     assert!(infuse_xml.contains("<d:displayname>shows</d:displayname>"));
 
-    assert_eq!(client.put(format!("{base}/dav/torrents/x")).send().await.unwrap().status(), StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(
+        client
+            .put(format!("{base}/dav/torrents/x"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::METHOD_NOT_ALLOWED
+    );
 
     let rar_file_url = format!("{base}/dav/torrents/UnicodePack/I%E2%80%99m.mp4");
-    let got_rar = client.get(&rar_file_url).send().await.unwrap().bytes().await.unwrap();
+    let got_rar = client
+        .get(&rar_file_url)
+        .send()
+        .await
+        .unwrap()
+        .bytes()
+        .await
+        .unwrap();
     assert_eq!(got_rar.as_ref(), rar_payload.as_slice());
 
     let got_rar_range = client
@@ -338,7 +405,10 @@ async fn full_webdav_archive_strm_failover_and_writes_e2e() {
         .await
         .unwrap();
     assert_eq!(got_rar_range.status(), StatusCode::PARTIAL_CONTENT);
-    assert_eq!(got_rar_range.bytes().await.unwrap().as_ref(), &rar_payload[100..=199]);
+    assert_eq!(
+        got_rar_range.bytes().await.unwrap().as_ref(),
+        &rar_payload[100..=199]
+    );
 
     let zip_file_url = format!("{base}/dav/shows/Show.S01E01.zip/Sub/clip.mp4");
     let got_zip = client
@@ -348,10 +418,15 @@ async fn full_webdav_archive_strm_failover_and_writes_e2e() {
         .await
         .unwrap();
     assert_eq!(got_zip.status(), StatusCode::PARTIAL_CONTENT);
-    assert_eq!(got_zip.bytes().await.unwrap().as_ref(), &zip_payload[500..=999]);
+    assert_eq!(
+        got_zip.bytes().await.unwrap().as_ref(),
+        &zip_payload[500..=999]
+    );
 
     let strm_url = client
-        .get(format!("{base}/strm-file/torrents/UnicodePack/I%E2%80%99m.mp4.strm"))
+        .get(format!(
+            "{base}/strm-file/torrents/UnicodePack/I%E2%80%99m.mp4.strm"
+        ))
         .send()
         .await
         .unwrap()
@@ -359,14 +434,32 @@ async fn full_webdav_archive_strm_failover_and_writes_e2e() {
         .await
         .unwrap();
     let strm_url = strm_url.trim();
-    assert_eq!(client.get(strm_url).send().await.unwrap().bytes().await.unwrap().as_ref(), rar_payload.as_slice());
+    assert_eq!(
+        client
+            .get(strm_url)
+            .send()
+            .await
+            .unwrap()
+            .bytes()
+            .await
+            .unwrap()
+            .as_ref(),
+        rar_payload.as_slice()
+    );
     let bad_strm = strm_url.replacen("/strm/", "/strm/0000", 1);
-    assert_eq!(client.get(&bad_strm).send().await.unwrap().status(), StatusCode::FORBIDDEN);
+    assert_eq!(
+        client.get(&bad_strm).send().await.unwrap().status(),
+        StatusCode::FORBIDDEN
+    );
 
-    let failover_url = format!("{base}/dav/anime/%5BSubsPlease%5D%20Anime%20-%2001%20%5BDEADBEEF%5D/ep01.mkv");
+    let failover_url =
+        format!("{base}/dav/anime/%5BSubsPlease%5D%20Anime%20-%2001%20%5BDEADBEEF%5D/ep01.mkv");
     let got_failover = client.get(&failover_url).send().await.unwrap();
     assert_eq!(got_failover.status(), StatusCode::OK);
-    assert_eq!(got_failover.bytes().await.unwrap().as_ref(), direct_payload.as_slice());
+    assert_eq!(
+        got_failover.bytes().await.unwrap().as_ref(),
+        direct_payload.as_slice()
+    );
 
     let move_method = reqwest::Method::from_bytes(b"MOVE").unwrap();
     let mv_resp = client
@@ -377,7 +470,12 @@ async fn full_webdav_archive_strm_failover_and_writes_e2e() {
         .unwrap();
     assert_eq!(mv_resp.status(), StatusCode::CREATED);
     assert_eq!(
-        client.head(format!("{base}/dav/torrents/RenamedPack/I%E2%80%99m.mp4")).send().await.unwrap().status(),
+        client
+            .head(format!("{base}/dav/torrents/RenamedPack/I%E2%80%99m.mp4"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
         StatusCode::OK
     );
 
@@ -389,7 +487,12 @@ async fn full_webdav_archive_strm_failover_and_writes_e2e() {
     assert_eq!(del_resp.status(), StatusCode::NO_CONTENT);
     assert_eq!(mock_prov.deleted.lock().unwrap().as_slice(), &["T_RAR"]);
     assert_eq!(
-        client.head(format!("{base}/dav/torrents/RenamedPack")).send().await.unwrap().status(),
+        client
+            .head(format!("{base}/dav/torrents/RenamedPack"))
+            .send()
+            .await
+            .unwrap()
+            .status(),
         StatusCode::NOT_FOUND
     );
 
